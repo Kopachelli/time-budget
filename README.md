@@ -1,0 +1,58 @@
+# time-budget
+
+Deadline propagation for async pipelines. Named time budgets with `AbortSignal` integration, remaining-time math, and child budgets that can't outlive their parent. Zero dependencies.
+
+```ts
+import { Budget, DeadlineExceededError, withBudget } from 'time-budget';
+
+const budget = new Budget({ ms: 5000, name: 'agent-run' });
+
+// Pass the signal to anything abort-aware (fetch, streams, workers)
+const res = await fetch(url, { signal: budget.signal });
+
+// Guard between pipeline stages
+budget.check(); // throws DeadlineExceededError if expired
+
+// Or race arbitrary work
+const data = await budget.race(slowOperation());
+
+// One-shot form
+const result = await withBudget(async (b) => {
+  b.check();
+  return doWork(b.signal);
+}, { ms: 1000, name: 'step' });
+```
+
+## Why not `AbortSignal.timeout()` / `p-timeout`?
+
+Those give you a timer. A **budget** gives you a *propagating deadline*: `remaining()` tells downstream stages how much is actually left, `child()` creates sub-budgets bounded by the parent, and `DeadlineExceededError` carries structured context (`budget`, `elapsedMs`, `limitMs`) instead of a bare `TimeoutError`.
+
+## API
+
+```ts
+new Budget({ ms, name?, parent?, now? })
+budget.signal            // AbortSignal, fires at deadline
+budget.remaining()       // ms left (0 when expired)
+budget.elapsed()         // ms spent
+budget.expired           // boolean
+budget.check()           // throwIfExpired
+budget.child(ms, name?)  // sub-budget, capped by parent deadline
+budget.race(promise)     // reject with DeadlineExceededError on expiry
+budget.dispose()         // clear the timer
+
+withBudget(fn, options)  // fresh budget around fn
+firstWithBudget(promise[], options)  // Promise.any under one deadline
+DeadlineExceededError    // .budget .elapsedMs .limitMs
+```
+
+## Notes
+
+- Timers are `unref`'d — an undisposed budget won't hold a Node process open (in tests, keep your own ref'd handle).
+- `race()` rejects on expiry but cannot cancel arbitrary promises — pass `budget.signal` into abort-aware APIs for real cancellation.
+- `child()` aborts when the parent aborts; a child can never outlive its parent.
+
+## Install
+
+```sh
+npm install time-budget
+```
