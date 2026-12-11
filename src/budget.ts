@@ -28,6 +28,7 @@ export class Budget {
   private readonly now: () => number;
   private readonly controller = new AbortController();
   private timer?: ReturnType<typeof setTimeout>;
+  private parentAbortHandler?: () => void;
 
   constructor(options: BudgetOptions) {
     if (!(options.ms > 0)) throw new Error('budget ms must be > 0');
@@ -40,6 +41,17 @@ export class Budget {
     const effectiveMs = Math.min(options.ms, parentRemaining);
     this.deadlineAt = this.startedAt + effectiveMs;
     this.arm(effectiveMs);
+    // Propagate parent aborts. The listener self-removes on abort ({once}) or
+    // when dispose() runs — without that removal, completed children pile up
+    // listeners on a long-lived parent (0.1.x leak).
+    if (this.parent) {
+      if (this.parent.signal.aborted) {
+        this.controller.abort(this.parent.signal.reason);
+      } else {
+        this.parentAbortHandler = () => this.controller.abort(this.parent!.signal.reason);
+        this.parent.signal.addEventListener('abort', this.parentAbortHandler, { once: true });
+      }
+    }
   }
 
   private arm(ms: number): void {
@@ -83,10 +95,7 @@ export class Budget {
    * Aborts when this budget aborts.
    */
   child(ms: number, name?: string): Budget {
-    const child = new Budget({ ms, name: name ?? `${this.name}/child`, parent: this });
-    if (this.signal.aborted) child.controller.abort(this.signal.reason);
-    else this.signal.addEventListener('abort', () => child.controller.abort(this.signal.reason), { once: true });
-    return child;
+    return new Budget({ ms, name: name ?? `${this.name}/child`, parent: this });
   }
 
   /** Race a promise against the deadline. Rejects with DeadlineExceededError. */
@@ -102,9 +111,13 @@ export class Budget {
     });
   }
 
-  /** Dispose the timer. Does not abort in-flight work. */
+  /** Dispose the timer and unlink from the parent. Does not abort in-flight work. */
   dispose(): void {
     if (this.timer) clearTimeout(this.timer);
+    if (this.parentAbortHandler && this.parent) {
+      this.parent.signal.removeEventListener('abort', this.parentAbortHandler);
+      this.parentAbortHandler = undefined;
+    }
   }
 }
 

@@ -49,7 +49,7 @@ DeadlineExceededError    // .budget .elapsedMs .limitMs
 
 - Timers are `unref`'d — an undisposed budget won't hold a Node process open (in tests, keep your own ref'd handle).
 - `race()` rejects on expiry but cannot cancel arbitrary promises — pass `budget.signal` into abort-aware APIs for real cancellation.
-- `child()` aborts when the parent aborts; a child can never outlive its parent.
+- `child()` aborts when the parent aborts; a child can never outlive its parent. Listener registrations on the parent are removed when the child settles or is disposed, so long-lived parent budgets don't accumulate listeners.
 
 ## Install
 

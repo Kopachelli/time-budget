@@ -1,6 +1,6 @@
 {
   "name": "time-budget",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deadline propagation for async pipelines: structured time budgets with AbortSignal integration, remaining-time math, and child budgets. Zero dependencies.",
   "keywords": [
     "timeout",

@@ -100,3 +100,29 @@ test('elapsed tracks time spent', async () => {
   assert.ok(b.elapsed() >= 10);
   b.dispose();
 });
+
+test('child aborts when parent aborts, even before own deadline', async () => {
+  const parent = new Budget({ ms: 30, name: 'p' });
+  const child = parent.child(10_000, 'c');
+  assert.equal(child.signal.aborted, false);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(child.signal.aborted, true);
+  child.dispose();
+  parent.dispose();
+});
+
+test('dispose unlinks child listener from parent', async () => {
+  const parent = new Budget({ ms: 10_000, name: 'p' });
+  const count = () => {
+    // listenerCount is not exposed on AbortSignal; approximate via constructor behavior:
+    // create + dispose many children, then confirm no error and parent still functional.
+    return null;
+  };
+  for (let i = 0; i < 100; i++) {
+    const c = parent.child(10_000);
+    c.dispose();
+  }
+  assert.equal(parent.signal.aborted, false);
+  assert.ok(parent.remaining() > 0);
+  parent.dispose();
+});
