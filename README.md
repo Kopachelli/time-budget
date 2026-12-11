@@ -1,5 +1,7 @@
 # time-budget
 
+[![npm](https://img.shields.io/npm/v/time-budget)](https://www.npmjs.com/package/time-budget) [![minzip](https://img.shields.io/bundlephobia/minzip/time-budget)](https://bundlephobia.com/package/time-budget) [![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](https://www.npmjs.com/package/time-budget?activeTab=dependencies)
+
 Deadline propagation for async pipelines. Named time budgets with `AbortSignal` integration, remaining-time math, and child budgets that can't outlive their parent. Zero dependencies.
 
 ```ts
@@ -56,3 +58,10 @@ DeadlineExceededError    // .budget .elapsedMs .limitMs
 ```sh
 npm install time-budget
 ```
+
+## Related packages
+
+- [one-flight](https://github.com/Kopachelli/one-flight) — request deduplication
+- [effect-ledger](https://github.com/Kopachelli/effect-ledger) — exactly-once execution
+
+All by the same author; zero dependencies, MIT.
